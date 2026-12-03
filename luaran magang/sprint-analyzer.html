@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sprint Multi-Athlete Comparison Analyzer</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --bg-card: #1e293b;
+      --border-color: #334155;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --athlete-a: #3b82f6; /* Biru untuk Athlete A */
+      --athlete-b: #f43f5e; /* Merah/Rose untuk Athlete B */
+      --accent-green: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-red: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Poppins', sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      padding: 20px;
+      line-height: 1.5;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding-bottom: 15px;
+      border-bottom: 1px solid var(--border-color);
+      flex-wrap: wrap;
+      gap: 15px;
+    }
+
+    header h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+    }
+
+    header span.badge {
+      background: linear-gradient(90deg, var(--athlete-a), var(--athlete-b));
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 4px;
+      vertical-align: middle;
+      margin-left: 8px;
+    }
+
+    .source-controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1.15fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 1100px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 18px;
+      margin-bottom: 20px;
+    }
+
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Athlete Selector Tabs */
+    .athlete-switcher {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+      background: #0f172a;
+      padding: 6px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+    }
+
+    .athlete-tab {
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 2px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.2s;
+    }
+
+    .athlete-tab.active-a {
+      background: rgba(59, 130, 246, 0.15);
+      border-color: var(--athlete-a);
+      color: #fff;
+    }
+
+    .athlete-tab.active-b {
+      background: rgba(244, 63, 94, 0.15);
+      border-color: var(--athlete-b);
+      color: #fff;
+    }
+
+    .athlete-name-input {
+      background: transparent;
+      border: none;
+      border-bottom: 1px dashed rgba(255,255,255,0.3);
+      color: inherit;
+      font-weight: 600;
+      font-size: 0.85rem;
+      width: 120px;
+      outline: none;
+    }
+
+    /* Video Wrapper & Calibration Line */
+    .video-wrapper {
+      background: #000;
+      border-radius: 8px;
+      overflow: hidden;
+      position: relative;
+      aspect-ratio: 16 / 9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 12px;
+    }
+
+    video, #ytPlayerContainer, #ytPlayerContainer iframe {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .calibration-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      background-color: rgba(245, 158, 11, 0.9);
+      box-shadow: 0 0 6px rgba(245, 158, 11, 0.9);
+      pointer-events: none;
+      z-index: 10;
+      display: none;
+    }
+
+    .video-hud {
+      display: flex;
+      justify-content: space-between;
+      background: #020617;
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 0.9rem;
+      margin-bottom: 12px;
+      border: 1px solid var(--border-color);
+    }
+
+    .hud-item span {
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      display: block;
+    }
+
+    .hud-item strong {
+      color: var(--accent-green);
+      font-size: 1.05rem;
+    }
+
+    .control-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 15px;
+    }
+
+    button {
+      background-color: #334155;
+      color: var(--text-main);
+      border: none;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    button:hover { background-color: #475569; }
+    button.btn-primary { background-color: var(--athlete-a); }
+    button.btn-warning { background-color: var(--accent-amber); color: #0f172a; font-weight: 600; }
+    button.btn-success { background-color: var(--accent-green); color: #0f172a; font-weight: 600; }
+    button.btn-danger { background-color: var(--accent-red); padding: 4px 8px; font-size: 0.75rem; }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 10px;
+      align-items: end;
+      background: #0f172a;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="file"] {
+      width: 100%;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+    }
+
+    /* Head-to-Head KPI Grid */
+    .h2h-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .kpi-box {
+      background: #0f172a;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      text-align: center;
+    }
+
+    .kpi-box .label {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .kpi-dual {
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .val-a { color: var(--athlete-a); }
+    .val-b { color: var(--athlete-b); }
+
+    .table-container { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+      text-align: right;
+    }
+
+    th, td {
+      padding: 7px 6px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    th {
+      background-color: #0f172a;
+      color: var(--text-muted);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    th:first-child, td:first-child { text-align: left; }
+    .chart-box { height: 250px; width: 100%; }
+    .shortcut-hint { font-size: 0.75rem; color: var(--text-muted); margin-top: 8px; }
+    .gap-positive { color: var(--accent-green); font-weight: 600; }
+    .gap-negative { color: var(--athlete-b); font-weight: 600; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div>
+      <h1>SPRINT HEAD-TO-HEAD ANALYZER <span class="badge">ATHLETE A vs B</span></h1>
+    </div>
+    <div class="source-controls">
+      <input type="text" id="ytUrlInput" placeholder="Tempel Link YouTube..." style="width: 240px;">
+      <button class="btn-primary" onclick="loadYouTubeVideo()">Muat YouTube</button>
+      <span style="color: var(--text-muted); font-size: 0.8rem;">atau</span>
+      <input type="file" id="videoUpload" accept="video/*" style="width: 180px;">
+      <div style="display: flex; align-items: center; gap: 4px;">
+        <input type="number" id="fpsInput" value="60" min="1" max="1000" style="width: 65px;" title="Video FPS">
+        <span style="font-size: 0.8rem; color: var(--text-muted);">FPS</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="main-grid">
+    <!-- KOLOM KIRI: PLAYER & INPUT -->
+    <div>
+      <div class="card">
+        <div class="card-title">
+          <span id="playerModeLabel">1. Video Timestamp Player (Lokal)</span>
+          <div style="display: flex; gap: 10px; align-items: center;">
+            <label style="font-size: 0.78rem; cursor: pointer; display: flex; align-items: center; gap: 4px;">
+              <input type="checkbox" id="toggleGuideLine" onchange="toggleCalibrationLine()"> Garis Bantu
+            </label>
+            <span id="gunfireStatus" style="font-size: 0.78rem; color: var(--accent-amber);">Start Frame: 0</span>
+          </div>
+        </div>
+
+        <div class="video-wrapper">
+          <div id="calibrationLine" class="calibration-line"></div>
+          <video id="localVideo" controls preload="metadata"></video>
+          <div id="ytPlayerContainer" style="display: none;">
+            <div id="ytPlayer"></div>
+          </div>
+        </div>
+
+        <div id="lineSliderBox" style="display: none; margin-bottom: 12px; background: #0f172a; padding: 8px 12px; border-radius: 6px; font-size: 0.78rem;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+            <span>Posisi Garis Vertikal:</span>
+            <span id="linePosVal">50%</span>
+          </div>
+          <input type="range" id="linePosSlider" min="5" max="95" value="50" style="width: 100%;" oninput="moveCalibrationLine(this.value)">
+        </div>
+
+        <div class="video-hud">
+          <div class="hud-item">
+            <span>FRAME SAAT INI</span>
+            <strong id="hudFrame">0</strong>
+          </div>
+          <div class="hud-item">
+            <span>WAKTU VIDEO</span>
+            <strong id="hudVideoTime">0.000 s</strong>
+          </div>
+          <div class="hud-item">
+            <span>WAKTU LARI (NET)</span>
+            <strong id="hudRaceTime" style="color: var(--accent-amber);">0.000 s</strong>
+          </div>
+        </div>
+
+        <div class="control-bar">
+          <button onclick="stepFrame(-5)">« -5f</button>
+          <button onclick="stepFrame(-1)">‹ -1f</button>
+          <button class="btn-primary" onclick="togglePlay()">Play / Pause</button>
+          <button onclick="stepFrame(1)">+1f ›</button>
+          <button onclick="stepFrame(5)">+5f »</button>
+          <button class="btn-warning" onclick="setGunfireFrame()" style="margin-left: auto;">🔥 Set Gunfire</button>
+        </div>
+
+        <!-- Pemilih Atlet Aktif untuk Perekaman Split -->
+        <div class="athlete-switcher">
+          <div id="tabA" class="athlete-tab active-a" onclick="selectActiveAthlete('A')">
+            <div>
+              <span style="font-size: 0.7rem; display: block; color: var(--athlete-a);">ATLET A (BIRU)</span>
+              <input type="text" id="nameA" class="athlete-name-input" value="Atlet Utama" onchange="updateAthleteNames()" onclick="event.stopPropagation()">
+            </div>
+            <span id="badgeA" style="font-size: 0.7rem; background: var(--athlete-a); color: #fff; padding: 2px 6px; border-radius: 4px;">AKTIF</span>
+          </div>
+
+          <div id="tabB" class="athlete-tab" onclick="selectActiveAthlete('B')">
+            <div>
+              <span style="font-size: 0.7rem; display: block; color: var(--athlete-b);">ATLET B (MERAH)</span>
+              <input type="text" id="nameB" class="athlete-name-input" value="Pembanding" onchange="updateAthleteNames()" onclick="event.stopPropagation()">
+            </div>
+            <span id="badgeB" style="font-size: 0.7rem; display: none; background: var(--athlete-b); color: #fff; padding: 2px 6px; border-radius: 4px;">AKTIF</span>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="distanceInput">Titik Jarak (m)</label>
+            <input type="number" id="distanceInput" value="10" step="5" min="1">
+          </div>
+          <div class="form-group">
+            <label for="stepsInput">Langkah Kumulatif</label>
+            <input type="number" id="stepsInput" placeholder="Opsional" min="0">
+          </div>
+          <div class="form-group">
+            <button id="markBtn" class="btn-success" style="width: 100%; height: 34px;" onclick="addSplitMarker()">+ Tandai Atlet A (M)</button>
+          </div>
+        </div>
+        <div class="shortcut-hint">
+          Pintasan: <b>Panah Kiri/Kanan</b> (±1f) | <b>Spasi</b> (Play/Pause) | <b>M</b> (Tandai Split) | <b>Tab/Klik Box</b> (Ganti Atlet)
+        </div>
+      </div>
+
+      <!-- Grafik Perbandingan Velocity Curve -->
+      <div class="card">
+        <div class="card-title">
+          <span>2. Perbandingan Kurva Kecepatan (Velocity Curve)</span>
+        </div>
+        <div class="chart-box">
+          <canvas id="velocityChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- KOLOM KANAN: HEAD-TO-HEAD SUMMARY & TABEL -->
+    <div>
+      <div class="card">
+        <div class="card-title">
+          <span>3. Komparasi Head-to-Head</span>
+          <div style="display: flex; gap: 6px;">
+            <button onclick="exportComparisonCSV()" style="font-size: 0.75rem; padding: 5px 10px;">📥 Export CSV</button>
+            <button class="btn-danger" onclick="resetAllData()">Reset</button>
+          </div>
+        </div>
+
+        <div class="h2h-kpi-grid">
+          <div class="kpi-box">
+            <div class="label">Top Speed (m/s)</div>
+            <div class="kpi-dual">
+              <span class="val-a" id="kpiTopA">0.00</span>
+              <span style="color: var(--text-muted); font-size: 0.75rem;">vs</span>
+              <span class="val-b" id="kpiTopB">0.00</span>
+            </div>
+          </div>
+          <div class="kpi-box">
+            <div class="label">Avg Stride L (m)</div>
+            <div class="kpi-dual">
+              <span class="val-a" id="kpiSLA">-</span>
+              <span style="color: var(--text-muted); font-size: 0.75rem;">vs</span>
+              <span class="val-b" id="kpiSLB">-</span>
+            </div>
+          </div>
+          <div class="kpi-box">
+            <div class="label">Drop-Off (%)</div>
+            <div class="kpi-dual">
+              <span class="val-a" id="kpiDropA">0.0%</span>
+              <span style="color: var(--text-muted); font-size: 0.75rem;">vs</span>
+              <span class="val-b" id="kpiDropB">0.0%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabel Komparasi Per Segmen -->
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Segmen</th>
+                <th style="color: var(--athlete-a);">Split A</th>
+                <th style="color: var(--athlete-b);">Split B</th>
+                <th>Gap Split</th>
+                <th style="color: var(--athlete-a);">Speed A</th>
+                <th style="color: var(--athlete-b);">Speed B</th>
+                <th style="color: var(--athlete-a);">SL A</th>
+                <th style="color: var(--athlete-b);">SL B</th>
+                <th>Hapus</th>
+              </tr>
+            </thead>
+            <tbody id="comparisonTableBody">
+              <tr>
+                <td colspan="9" style="text-align: center; color: var(--text-muted); padding: 20px;">
+                  Tandai titik split untuk Atlet A dan Atlet B guna melihat perbandingan langsung.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <script>
+    // State Utama dengan Auto-Save LocalStorage
+    let activeMode = 'local';
+    let activeAthlete = 'A'; // 'A' atau 'B'
+    let ytPlayer = null;
+    let ytReady = false;
+    let velocityChart = null;
+
+    let appState = {
+      gunfireFrame: 0,
+      nameA: 'Atlet Utama',
+      nameB: 'Pembanding',
+      markersA: [], // { distance, frame, cumulativeSteps }
+      markersB: []
+    };
+
+    const localVideo = document.getElementById('localVideo');
+    const ytContainer = document.getElementById('ytPlayerContainer');
+    const fpsInput = document.getElementById('fpsInput');
+
+    // Load state tersimpan saat halaman dibuka
+    function loadSavedState() {
+      const saved = localStorage.getItem('sprint_h2h_state');
+      if (saved) {
+        try {
+          appState = JSON.parse(saved);
+          document.getElementById('nameA').value = appState.nameA || 'Atlet Utama';
+          document.getElementById('nameB').value = appState.nameB || 'Pembanding';
+          if (appState.gunfireFrame > 0) {
+            const fps = parseFloat(fpsInput.value) || 60;
+            document.getElementById('gunfireStatus').innerText = `Start Frame: ${appState.gunfireFrame} (${(appState.gunfireFrame / fps).toFixed(3)}s)`;
+            document.getElementById('gunfireStatus').style.color = 'var(--accent-green)';
+          }
+        } catch (e) { console.error(e); }
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem('sprint_h2h_state', JSON.stringify(appState));
+    }
+
+    // 1. YouTube & Local Video Setup
+    function onYouTubeIframeAPIReady() {
+      ytPlayer = new YT.Player('ytPlayer', {
+        height: '100%', width: '100%', videoId: '',
+        playerVars: { 'playsinline': 1, 'rel': 0, 'modestbranding': 1 },
+        events: { 'onReady': () => { ytReady = true; } }
+      });
+    }
+
+    function extractYouTubeID(url) {
+      const regExp = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?|shorts)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/;
+      const match = url.match(regExp);
+      return (match && match[1]) ? match[1] : null;
+    }
+
+    function loadYouTubeVideo() {
+      const url = document.getElementById('ytUrlInput').value.trim();
+      const videoId = extractYouTubeID(url);
+      if (!videoId) return alert('Link YouTube tidak valid.');
+      if (!ytReady) return alert('YouTube Player sedang dimuat, silakan klik ulang.');
+
+      activeMode = 'youtube';
+      localVideo.pause();
+      localVideo.style.display = 'none';
+      ytContainer.style.display = 'block';
+      document.getElementById('playerModeLabel').innerText = '1. Video Player (YouTube)';
+      ytPlayer.cueVideoById(videoId);
+    }
+
+    document.getElementById('videoUpload').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (file) {
+        activeMode = 'local';
+        if (ytReady && ytPlayer.pauseVideo) ytPlayer.pauseVideo();
+        ytContainer.style.display = 'none';
+        localVideo.style.display = 'block';
+        document.getElementById('playerModeLabel').innerText = '1. Video Player (Lokal)';
+        localVideo.src = URL.createObjectURL(file);
+        localVideo.load();
+      }
+    });
+
+    function getCurrentMediaTime() {
+      if (activeMode === 'youtube' && ytReady && ytPlayer.getCurrentTime) return ytPlayer.getCurrentTime() || 0;
+      return localVideo.currentTime || 0;
+    }
+
+    function setMediaTime(seconds) {
+      if (activeMode === 'youtube' && ytReady && ytPlayer.seekTo) {
+        ytPlayer.seekTo(Math.max(0, Math.min(ytPlayer.getDuration() || 9999, seconds)), true);
+      } else {
+        localVideo.currentTime = Math.max(0, Math.min(localVideo.duration || 9999, seconds));
+      }
+    }
+
+    function hudLoop() {
+      const fps = parseFloat(fpsInput.value) || 60;
+      const currentTime = getCurrentMediaTime();
+      const currentFrame = Math.round(currentTime * fps);
+      const netTime = Math.max(0, (currentFrame - appState.gunfireFrame) / fps);
+
+      document.getElementById('hudFrame').innerText = currentFrame;
+      document.getElementById('hudVideoTime').innerText = currentTime.toFixed(3) + ' s';
+      document.getElementById('hudRaceTime').innerText = netTime.toFixed(3) + ' s';
+      requestAnimationFrame(hudLoop);
+    }
+    requestAnimationFrame(hudLoop);
+
+    function stepFrame(deltaFrames) {
+      const fps = parseFloat(fpsInput.value) || 60;
+      if (activeMode === 'youtube' && ytReady) ytPlayer.pauseVideo();
+      else localVideo.pause();
+      setMediaTime(getCurrentMediaTime() + (deltaFrames / fps));
+    }
+
+    function togglePlay() {
+      if (activeMode === 'youtube' && ytReady) {
+        ytPlayer.getPlayerState() === YT.PlayerState.PLAYING ? ytPlayer.pauseVideo() : ytPlayer.playVideo();
+      } else {
+        localVideo.paused ? localVideo.play() : localVideo.pause();
+      }
+    }
+
+    function toggleCalibrationLine() {
+      const checked = document.getElementById('toggleGuideLine').checked;
+      document.getElementById('calibrationLine').style.display = checked ? 'block' : 'none';
+      document.getElementById('lineSliderBox').style.display = checked ? 'block' : 'none';
+    }
+
+    function moveCalibrationLine(val) {
+      document.getElementById('calibrationLine').style.left = val + '%';
+      document.getElementById('linePosVal').innerText = val + '%';
+    }
+
+    // 2. Pemilihan Atlet Aktif (A atau B)
+    function selectActiveAthlete(athlete) {
+      activeAthlete = athlete;
+      document.getElementById('tabA').className = athlete === 'A' ? 'athlete-tab active-a' : 'athlete-tab';
+      document.getElementById('tabB').className = athlete === 'B' ? 'athlete-tab active-b' : 'athlete-tab';
+      document.getElementById('badgeA').style.display = athlete === 'A' ? 'inline-block' : 'none';
+      document.getElementById('badgeB').style.display = athlete === 'B' ? 'inline-block' : 'none';
+
+      const markBtn = document.getElementById('markBtn');
+      const name = athlete === 'A' ? appState.nameA : appState.nameB;
+      markBtn.innerText = `+ Tandai ${name} (M)`;
+      markBtn.style.backgroundColor = athlete === 'A' ? 'var(--athlete-a)' : 'var(--athlete-b)';
+      markBtn.style.color = '#fff';
+
+      // Set otomatis jarak berikutnya berdasarkan data atlet yang dipilih
+      const targetMarkers = athlete === 'A' ? appState.markersA : appState.markersB;
+      const lastDist = targetMarkers.length > 0 ? targetMarkers[targetMarkers.length - 1].distance : 0;
+      document.getElementById('distanceInput').value = lastDist + 10;
+    }
+
+    function updateAthleteNames() {
+      appState.nameA = document.getElementById('nameA').value || 'Atlet A';
+      appState.nameB = document.getElementById('nameB').value || 'Atlet B';
+      selectActiveAthlete(activeAthlete);
+      saveState();
+      recalculateAndRender();
+    }
+
+    // 3. Penandaan Gunfire & Split
+    function setGunfireFrame() {
+      const fps = parseFloat(fpsInput.value) || 60;
+      appState.gunfireFrame = Math.round(getCurrentMediaTime() * fps);
+      document.getElementById('gunfireStatus').innerText = `Start Frame: ${appState.gunfireFrame} (${(appState.gunfireFrame / fps).toFixed(3)}s)`;
+      document.getElementById('gunfireStatus').style.color = 'var(--accent-green)';
+      saveState();
+      recalculateAndRender();
+    }
+
+    function addSplitMarker() {
+      const fps = parseFloat(fpsInput.value) || 60;
+      const currentFrame = Math.round(getCurrentMediaTime() * fps);
+      const distance = parseFloat(document.getElementById('distanceInput').value);
+      const stepsVal = document.getElementById('stepsInput').value;
+      const cumulativeSteps = stepsVal !== '' ? parseInt(stepsVal) : null;
+
+      if (isNaN(distance) || distance <= 0) return alert('Masukkan jarak yang valid.');
+      if (currentFrame <= appState.gunfireFrame) return alert('Frame split harus berada setelah Start Frame.');
+
+      const targetList = activeAthlete === 'A' ? appState.markersA : appState.markersB;
+      const idx = targetList.findIndex(m => m.distance === distance);
+      const newObj = { distance, frame: currentFrame, cumulativeSteps };
+
+      if (idx !== -1) targetList[idx] = newObj;
+      else targetList.push(newObj);
+
+      targetList.sort((a, b) => a.distance - b.distance);
+
+      document.getElementById('distanceInput').value = distance + 10;
+      document.getElementById('stepsInput').value = '';
+
+      saveState();
+      recalculateAndRender();
+    }
+
+    function deleteDistanceRow(dist) {
+      appState.markersA = appState.markersA.filter(m => m.distance !== dist);
+      appState.markersB = appState.markersB.filter(m => m.distance !== dist);
+      saveState();
+      recalculateAndRender();
+    }
+
+    function resetAllData() {
+      if (confirm('Hapus seluruh data Atlet A dan Atlet B?')) {
+        appState.markersA = [];
+        appState.markersB = [];
+        appState.gunfireFrame = 0;
+        document.getElementById('gunfireStatus').innerText = 'Start Frame: 0';
+        document.getElementById('gunfireStatus').style.color = 'var(--accent-amber)';
+        document.getElementById('distanceInput').value = 10;
+        saveState();
+        recalculateAndRender();
+      }
+    }
+
+    // 4. Kalkulasi Per Atlet
+    function computeAthleteMetrics(markers, fps) {
+      let prevDist = 0, prevTime = 0, prevSteps = 0;
+      const mapByDist = {};
+
+      markers.forEach(m => {
+        const cumTime = (m.frame - appState.gunfireFrame) / fps;
+        const splitTime = cumTime - prevTime;
+        const deltaDist = m.distance - prevDist;
+        const speed = splitTime > 0 ? (deltaDist / splitTime) : 0;
+
+        let strideLength = null;
+        if (m.cumulativeSteps !== null && prevSteps !== null && m.cumulativeSteps > prevSteps) {
+          strideLength = deltaDist / (m.cumulativeSteps - prevSteps);
+        }
+
+        mapByDist[m.distance] = {
+          distance: m.distance,
+          prevDist,
+          cumTime,
+          splitTime,
+          speed,
+          strideLength
+        };
+
+        prevDist = m.distance;
+        prevTime = cumTime;
+        prevSteps = m.cumulativeSteps;
+      });
+
+      return mapByDist;
+    }
+
+    // 5. Render Tabel Komparasi & Grafik
+    function recalculateAndRender() {
+      const fps = parseFloat(fpsInput.value) || 60;
+      const metricsA = computeAthleteMetrics(appState.markersA, fps);
+      const metricsB = computeAthleteMetrics(appState.markersB, fps);
+
+      // Gabungkan seluruh titik jarak unik dari A dan B
+      const allDistances = Array.from(new Set([
+        ...appState.markersA.map(m => m.distance),
+        ...appState.markersB.map(m => m.distance)
+      ])).sort((a, b) => a - b);
+
+      const tbody = document.getElementById('comparisonTableBody');
+
+      if (allDistances.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align: center; color: var(--text-muted); padding: 20px;">Belum ada data split untuk dibandingkan.</td></tr>`;
+        updateDualKPIs({}, {});
+        updateComparisonChart([], {}, {});
+        return;
+      }
+
+      let prevLabelDist = 0;
+      tbody.innerHTML = allDistances.map(dist => {
+        const dA = metricsA[dist];
+        const dB = metricsB[dist];
+        const segLabel = `${prevLabelDist}–${dist}m`;
+        prevLabelDist = dist;
+
+        const splitAStr = dA ? dA.splitTime.toFixed(3) + 's' : '-';
+        const splitBStr = dB ? dB.splitTime.toFixed(3) + 's' : '-';
+
+        let gapStr = '-';
+        let gapClass = '';
+        if (dA && dB) {
+          const diff = dA.splitTime - dB.splitTime; // Negatif berarti A lebih cepat
+          gapStr = (diff > 0 ? '+' : '') + diff.toFixed(3) + 's';
+          gapClass = diff <= 0 ? 'gap-positive' : 'gap-negative';
+        }
+
+        const speedAStr = dA ? dA.speed.toFixed(2) : '-';
+        const speedBStr = dB ? dB.speed.toFixed(2) : '-';
+        const slAStr = (dA && dA.strideLength) ? dA.strideLength.toFixed(2) + 'm' : '-';
+        const slBStr = (dB && dB.strideLength) ? dB.strideLength.toFixed(2) + 'm' : '-';
+
+        return `
+          <tr>
+            <td><strong>${segLabel}</strong></td>
+            <td style="color: var(--athlete-a); font-weight: 600;">${splitAStr}</td>
+            <td style="color: var(--athlete-b); font-weight: 600;">${splitBStr}</td>
+            <td class="${gapClass}">${gapStr}</td>
+            <td>${speedAStr}</td>
+            <td>${speedBStr}</td>
+            <td>${slAStr}</td>
+            <td>${slBStr}</td>
+            <td><button class="btn-danger" onclick="deleteDistanceRow(${dist})">X</button></td>
+          </tr>
+        `;
+      }).join('');
+
+      updateDualKPIs(metricsA, metricsB);
+      updateComparisonChart(allDistances, metricsA, metricsB);
+    }
+
+    function updateDualKPIs(metricsA, metricsB) {
+      const calcSummary = (mObj) => {
+        const vals = Object.values(mObj);
+        if (vals.length === 0) return { top: '0.00', sl: '-', drop: '0.0%' };
+        const speeds = vals.map(v => v.speed);
+        const top = Math.max(...speeds);
+        const last = speeds[speeds.length - 1];
+        const drop = top > 0 ? (((top - last) / top) * 100).toFixed(1) + '%' : '0.0%';
+
+        const validSL = vals.filter(v => v.strideLength !== null).map(v => v.strideLength);
+        const avgSL = validSL.length > 0 ? (validSL.reduce((a, b) => a + b, 0) / validSL.length).toFixed(2) + 'm' : '-';
+
+        return { top: top.toFixed(2), sl: avgSL, drop };
+      };
+
+      const sumA = calcSummary(metricsA);
+      const sumB = calcSummary(metricsB);
+
+      document.getElementById('kpiTopA').innerText = sumA.top;
+      document.getElementById('kpiTopB').innerText = sumB.top;
+      document.getElementById('kpiSLA').innerText = sumA.sl;
+      document.getElementById('kpiSLB').innerText = sumB.sl;
+      document.getElementById('kpiDropA').innerText = sumA.drop;
+      document.getElementById('kpiDropB').innerText = sumB.drop;
+    }
+
+    function updateComparisonChart(distances, metricsA, metricsB) {
+      const ctx = document.getElementById('velocityChart').getContext('2d');
+      let prevD = 0;
+      const labels = distances.map(d => {
+        const lbl = `${prevD}–${d}m`;
+        prevD = d;
+        return lbl;
+      });
+
+      const dataA = distances.map(d => metricsA[d] ? metricsA[d].speed.toFixed(2) : null);
+      const dataB = distances.map(d => metricsB[d] ? metricsB[d].speed.toFixed(2) : null);
+
+      if (velocityChart) velocityChart.destroy();
+
+      velocityChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: `${appState.nameA} (m/s)`,
+              data: dataA,
+              borderColor: '#3b82f6',
+              backgroundColor: 'rgba(59, 130, 246, 0.12)',
+              borderWidth: 3,
+              tension: 0.3,
+              fill: true,
+              spanGaps: true
+            },
+            {
+              label: `${appState.nameB} (m/s)`,
+              data: dataB,
+              borderColor: '#f43f5e',
+              backgroundColor: 'rgba(244, 63, 94, 0.12)',
+              borderWidth: 3,
+              borderDash: [6, 4],
+              tension: 0.3,
+              fill: false,
+              spanGaps: true
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { labels: { color: '#f8fafc', font: { size: 12, weight: '600' } } }
+          },
+          scales: {
+            x: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } },
+            y: {
+              title: { display: true, text: 'Kecepatan (m/s)', color: '#cbd5e1' },
+              ticks: { color: '#94a3b8' },
+              grid: { color: '#334155' }
+            }
+          }
+        }
+      });
+    }
+
+    function exportComparisonCSV() {
+      const fps = parseFloat(fpsInput.value) || 60;
+      const metricsA = computeAthleteMetrics(appState.markersA, fps);
+      const metricsB = computeAthleteMetrics(appState.markersB, fps);
+      const allDistances = Array.from(new Set([
+        ...appState.markersA.map(m => m.distance),
+        ...appState.markersB.map(m => m.distance)
+      ])).sort((a, b) => a - b);
+
+      if (allDistances.length === 0) return alert('Belum ada data untuk diekspor.');
+
+      let csv = `Jarak (m),Split ${appState.nameA} (s),Split ${appState.nameB} (s),Selisih Split A-B (s),Speed ${appState.nameA} (m/s),Speed ${appState.nameB} (m/s),Stride Length ${appState.nameA} (m),Stride Length ${appState.nameB} (m)\n`;
+
+      allDistances.forEach(d => {
+        const a = metricsA[d];
+        const b = metricsB[d];
+        const sA = a ? a.splitTime.toFixed(3) : '';
+        const sB = b ? b.splitTime.toFixed(3) : '';
+        const gap = (a && b) ? (a.splitTime - b.splitTime).toFixed(3) : '';
+        const vA = a ? a.speed.toFixed(2) : '';
+        const vB = b ? b.speed.toFixed(2) : '';
+        const slA = (a && a.strideLength) ? a.strideLength.toFixed(2) : '';
+        const slB = (b && b.strideLength) ? b.strideLength.toFixed(2) : '';
+
+        csv += `${d},${sA},${sB},${gap},${vA},${vB},${slA},${slB}\n`;
+      });
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `h2h_sprint_${appState.nameA}_vs_${appState.nameB}.csv`;
+      link.click();
+    }
+
+    fpsInput.addEventListener('change', recalculateAndRender);
+
+    document.addEventListener('keydown', function(e) {
+      if (e.target.tagName === 'INPUT') return;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); stepFrame(-1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); stepFrame(1); }
+      else if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+      else if (e.key.toLowerCase() === 'm') { e.preventDefault(); addSplitMarker(); }
+    });
+
+    // Inisialisasi Awal
+    loadSavedState();
+    selectActiveAthlete('A');
+    recalculateAndRender();
+  </script>
+</body>
+</html>
